@@ -19,9 +19,18 @@ const supabase = createClient(
 );
 
 // Firebase Admin Initialization
-const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT 
-  ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-  : null;
+let serviceAccount = null;
+try {
+  const saRaw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (saRaw) {
+    // Handling common escaping issues in environment variables
+    const cleanSa = saRaw.trim();
+    serviceAccount = JSON.parse(cleanSa);
+  }
+} catch (e) {
+  console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT JSON:', e.message);
+  // Optional: Add more specific cleaning logic if common patterns emerge
+}
 
 if (serviceAccount) {
   admin.initializeApp({
@@ -29,7 +38,7 @@ if (serviceAccount) {
   });
   console.log('Firebase Admin Initialized');
 } else {
-  console.warn('FIREBASE_SERVICE_ACCOUNT not found. Push notifications will be disabled.');
+  console.warn('FIREBASE_SERVICE_ACCOUNT not configured or invalid. Push notifications will be disabled.');
 }
 
 const APP_SECRET = process.env.APP_SECRET || 'dd3_default_secret_2026';
