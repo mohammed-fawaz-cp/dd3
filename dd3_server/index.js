@@ -18,27 +18,53 @@ const supabase = createClient(
   process.env.SUPABASE_ANON_KEY
 );
 
-// Firebase Admin Initialization
+// Firebase Admin Initialization (Production-Grade Robust Parsing)
 let serviceAccount = null;
-try {
-  const saRaw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (saRaw) {
-    // Handling common escaping issues in environment variables
-    const cleanSa = saRaw.trim();
-    serviceAccount = JSON.parse(cleanSa);
+const saRaw = process.env.FIREBASE_SERVICE_ACCOUNT;
+
+if (saRaw) {
+  try {
+    let cleanSa = saRaw.trim();
+    
+    // Remove wrapping quotes if present
+    if ((cleanSa.startsWith("'") && cleanSa.endsWith("'")) || 
+        (cleanSa.startsWith('"') && cleanSa.endsWith('"'))) {
+      cleanSa = cleanSa.slice(1, -1);
+    }
+
+    // Try parsing as Base64 first (Recommended for Render to avoid newline issues)
+    if (!cleanSa.startsWith('{')) {
+      try {
+        const decoded = Buffer.from(cleanSa, 'base64').toString('utf-8');
+        if (decoded.startsWith('{')) {
+          serviceAccount = JSON.parse(decoded);
+          console.log('✅ Firebase: Loaded via Base64');
+        }
+      } catch (e) { /* Not base64, continue to JSON */ }
+    }
+
+    // Fallback: Parse as raw JSON
+    if (!serviceAccount) {
+      serviceAccount = JSON.parse(cleanSa);
+      console.log('✅ Firebase: Loaded via Raw JSON');
+    }
+
+    // CRITICAL: Firebase private_key MUST have actual newlines, not the string "\\n"
+    if (serviceAccount && serviceAccount.private_key) {
+      serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+    }
+  } catch (e) {
+    console.error('❌ Firebase Config Error:', e.message);
   }
-} catch (e) {
-  console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT JSON:', e.message);
-  // Optional: Add more specific cleaning logic if common patterns emerge
 }
 
-if (serviceAccount) {
+if (serviceAccount && serviceAccount.private_key) {
   admin.initializeApp({
     credential: admin.credential.cert(serviceAccount)
   });
-  console.log('Firebase Admin Initialized');
+  console.log('✅ Firebase Admin Initialized Successfully');
 } else {
-  console.warn('FIREBASE_SERVICE_ACCOUNT not configured or invalid. Push notifications will be disabled.');
+  console.error('⚠️ FCM DISABLED: FIREBASE_SERVICE_ACCOUNT is missing or invalid.');
 }
 
 const APP_SECRET = process.env.APP_SECRET || 'dd3_default_secret_2026';
