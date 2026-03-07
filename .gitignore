@@ -1,0 +1,12 @@
+# Ignore all files/folders in the root
+/*
+
+# Except the dd3_server directory
+!/dd3_server/
+
+# And except this .gitignore file
+!.gitignore
+
+# Inside dd3_server, ignore node_modules and .env
+dd3_server/node_modules/
+dd3_server/.env
