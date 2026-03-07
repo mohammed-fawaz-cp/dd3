@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
 import admin from 'firebase-admin';
+import fs from 'fs';
 
 import { createClient } from '@supabase/supabase-js';
 import nacl from 'tweetnacl';
@@ -18,44 +19,34 @@ const supabase = createClient(
   process.env.SUPABASE_ANON_KEY
 );
 
-// Firebase Admin Initialization (Production-Grade Robust Parsing)
+// Firebase Admin Initialization (Standard File-Based Approach)
 let serviceAccount = null;
-const saRaw = process.env.FIREBASE_SERVICE_ACCOUNT;
 
-if (saRaw) {
-  try {
-    let cleanSa = saRaw.trim();
-    
-    // Remove wrapping quotes if present
-    if ((cleanSa.startsWith("'") && cleanSa.endsWith("'")) || 
-        (cleanSa.startsWith('"') && cleanSa.endsWith('"'))) {
-      cleanSa = cleanSa.slice(1, -1);
+try {
+  // Option 1: Load from a secure file path (Recommended for Render Secret Files)
+  const configPath = process.env.FIREBASE_CONFIG_PATH;
+  if (configPath && fs.existsSync(configPath)) {
+    const fileContent = fs.readFileSync(configPath, 'utf8');
+    serviceAccount = JSON.parse(fileContent);
+    console.log('✅ Firebase: Loaded via File Path');
+  } 
+  // Option 2: Fallback to Environment Variable (if path not provided)
+  else if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+    let saRaw = process.env.FIREBASE_SERVICE_ACCOUNT.trim();
+    // Simple Base64 decode check
+    if (!saRaw.startsWith('{')) {
+      saRaw = Buffer.from(saRaw, 'base64').toString('utf8');
     }
+    serviceAccount = JSON.parse(saRaw);
 
-    // Try parsing as Base64 first (Recommended for Render to avoid newline issues)
-    if (!cleanSa.startsWith('{')) {
-      try {
-        const decoded = Buffer.from(cleanSa, 'base64').toString('utf-8');
-        if (decoded.startsWith('{')) {
-          serviceAccount = JSON.parse(decoded);
-          console.log('✅ Firebase: Loaded via Base64');
-        }
-      } catch (e) { /* Not base64, continue to JSON */ }
-    }
-
-    // Fallback: Parse as raw JSON
-    if (!serviceAccount) {
-      serviceAccount = JSON.parse(cleanSa);
-      console.log('✅ Firebase: Loaded via Raw JSON');
-    }
-
-    // CRITICAL: Firebase private_key MUST have actual newlines, not the string "\\n"
-    if (serviceAccount && serviceAccount.private_key) {
+    // Fix newlines in private key if they are escaped as strings
+    if (serviceAccount.private_key) {
       serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
     }
-  } catch (e) {
-    console.error('❌ Firebase Config Error:', e.message);
+    console.log('✅ Firebase: Loaded via Environment Variable');
   }
+} catch (e) {
+  console.error('❌ Firebase Initialization Error:', e.message);
 }
 
 if (serviceAccount && serviceAccount.private_key) {
@@ -64,7 +55,7 @@ if (serviceAccount && serviceAccount.private_key) {
   });
   console.log('✅ Firebase Admin Initialized Successfully');
 } else {
-  console.error('⚠️ FCM DISABLED: FIREBASE_SERVICE_ACCOUNT is missing or invalid.');
+  console.error('⚠️ FCM DISABLED: No valid service account found. Check FIREBASE_CONFIG_PATH or FIREBASE_SERVICE_ACCOUNT.');
 }
 
 const APP_SECRET = process.env.APP_SECRET || 'dd3_default_secret_2026';
