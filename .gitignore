@@ -1,12 +1,15 @@
-# Ignore all files/folders in the root
+# Ignore all files/folders in the root except what's needed for the server.
 /*
-
-# Except the dd3_server directory
+!.gitignore
 !/dd3_server/
 
-# And except this .gitignore file
-!.gitignore
-
-# Inside dd3_server, ignore node_modules and .env
+# Inside dd3_server, specifically ignore dependencies and local secrets.
 dd3_server/node_modules/
 dd3_server/.env
+dd3_server/*.log
+
+# Global OS/IDE Ignores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
