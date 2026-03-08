@@ -149,14 +149,37 @@ app.post('/lookup', async (req, res) => {
  * Stateless FCM Relay
  */
 app.post('/relay', async (req, res) => {
-  const { secret, targetFcmToken, payload } = req.body;
+  const { secret, targetFcmToken, targetPeerId, payload } = req.body;
 
   if (secret !== APP_SECRET) {
     return res.status(403).json({ error: 'Unauthorized: Invalid App Secret' });
   }
 
-  if (!targetFcmToken || !payload) {
-    return res.status(400).json({ error: 'Missing targetFcmToken or payload' });
+  if (!payload) {
+    return res.status(400).json({ error: 'Missing payload' });
+  }
+
+  // 1. Resolve Target Token
+  let fcmToken = targetFcmToken;
+  if (!fcmToken && targetPeerId) {
+    try {
+      const { data, error } = await supabase
+        .from('dd3_registry')
+        .select('fcm_token')
+        .eq('peer_id', targetPeerId)
+        .single();
+      
+      if (error || !data) {
+        return res.status(404).json({ error: 'Target Peer not found in registry' });
+      }
+      fcmToken = data.fcm_token;
+    } catch (e) {
+      return res.status(500).json({ error: 'Lookup failed' });
+    }
+  }
+
+  if (!fcmToken) {
+    return res.status(400).json({ error: 'Missing targetFcmToken or targetPeerId' });
   }
 
   if (!serviceAccount) {
@@ -167,20 +190,19 @@ app.post('/relay', async (req, res) => {
     const message = {
       data: {
         ...payload,
-        type: payload.type || 'HANDSHAKE_WAKEUP',
-        peerId: payload.fromPeerId || 'unknown'
+        peerId: payload.peerId || payload.fromPeerId || 'unknown'
       },
-      token: targetFcmToken,
+      token: fcmToken,
       android: {
         priority: 'high'
       }
     };
 
     await admin.messaging().send(message);
-    console.log(`FCM Relay Success -> ${targetFcmToken.substring(0, 10)}...`);
+    console.log(`Relay Success -> ${fcmToken.substring(0, 10)}... (Type: ${payload.type})`);
     res.status(200).json({ success: true });
   } catch (error) {
-    console.error('FCM Relay Error:', error);
+    console.error('Relay Error:', error);
     res.status(500).json({ error: 'Failed to relay notification' });
   }
 });
