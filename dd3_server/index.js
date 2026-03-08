@@ -13,6 +13,10 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+
 // Supabase Client Initialization
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -48,6 +52,10 @@ try {
 }
 
 const APP_SECRET = process.env.APP_SECRET || 'dd3_default_secret_2026';
+
+app.get('/', (req, res) => {
+  res.status(200).send('DD3 Registry Server is Running');
+});
 
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'UP', message: 'Stateless Registry Operating' });
@@ -207,6 +215,6 @@ app.post('/relay', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`DD3 Stateless Relay running on port ${PORT}`);
 });
