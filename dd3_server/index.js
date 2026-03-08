@@ -154,6 +154,40 @@ app.post('/lookup', async (req, res) => {
 });
 
 /**
+ * Sync: Returns ALL registered users (phone_hash + peer info)
+ * Client downloads this list and compares against local contacts on-device.
+ * No contact hashes are ever uploaded to the server.
+ */
+app.get('/sync', async (req, res) => {
+  const secret = req.query.secret || req.headers['x-app-secret'];
+  if (secret !== APP_SECRET) return res.status(403).json({ error: 'Unauthorized' });
+
+  try {
+    const { data, error } = await supabase
+      .from('dd3_registry')
+      .select('phone_hash, peer_id, fcm_token, public_endpoint');
+
+    if (error) throw error;
+
+    // Return compact list: { hash -> { peerId, fcmToken, publicEndpoint } }
+    const registry = {};
+    data.forEach(entry => {
+      registry[entry.phone_hash] = {
+        peerId: entry.peer_id,
+        fcmToken: entry.fcm_token,
+        publicEndpoint: entry.public_endpoint
+      };
+    });
+
+    console.log(`Sync served: ${data.length} registered users`);
+    res.status(200).json({ registry, count: data.length });
+  } catch (error) {
+    console.error('Supabase Sync Error:', error);
+    res.status(500).json({ error: 'Registry sync failed' });
+  }
+});
+
+/**
  * Stateless FCM Relay
  */
 app.post('/relay', async (req, res) => {
