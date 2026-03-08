@@ -32,7 +32,7 @@ try {
   const configPath = process.env.FIREBASE_CONFIG_PATH || './firebase-service-account.json';
   
   if (fs.existsSync(configPath)) {
-    const rawData = fs.readFileSync(configPath, 'utf8');
+    const rawData = fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '');
     serviceAccount = JSON.parse(rawData);
     
     // Ensure private_key has real newlines (fix for common string formatting issues)
