@@ -6,6 +6,7 @@
 # Inside dd3_server, specifically ignore dependencies and local secrets.
 dd3_server/node_modules/
 dd3_server/.env
+dd3_server/firebase-service-account.json
 dd3_server/*.log
 
 # Global OS/IDE Ignores

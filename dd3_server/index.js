@@ -23,39 +23,28 @@ const supabase = createClient(
 let serviceAccount = null;
 
 try {
-  // Option 1: Load from a secure file path (Recommended for Render Secret Files)
-  const configPath = process.env.FIREBASE_CONFIG_PATH;
-  if (configPath && fs.existsSync(configPath)) {
-    const fileContent = fs.readFileSync(configPath, 'utf8');
-    serviceAccount = JSON.parse(fileContent);
-    console.log('✅ Firebase: Loaded via File Path');
-  } 
-  // Option 2: Fallback to Environment Variable (if path not provided)
-  else if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-    let saRaw = process.env.FIREBASE_SERVICE_ACCOUNT.trim();
-    // Simple Base64 decode check
-    if (!saRaw.startsWith('{')) {
-      saRaw = Buffer.from(saRaw, 'base64').toString('utf8');
-    }
-    serviceAccount = JSON.parse(saRaw);
-
-    // Fix newlines in private key if they are escaped as strings
+  // Path to the service account key file
+  // In production (Render), this path should be set via FIREBASE_CONFIG_PATH
+  const configPath = process.env.FIREBASE_CONFIG_PATH || './firebase-service-account.json';
+  
+  if (fs.existsSync(configPath)) {
+    const rawData = fs.readFileSync(configPath, 'utf8');
+    serviceAccount = JSON.parse(rawData);
+    
+    // Ensure private_key has real newlines (fix for common string formatting issues)
     if (serviceAccount.private_key) {
       serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
     }
-    console.log('✅ Firebase: Loaded via Environment Variable');
+    
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount)
+    });
+    console.log('✅ Firebase Admin Initialized Successfully from file');
+  } else {
+    console.warn('⚠️ FCM DISABLED: config file not found. Set FIREBASE_CONFIG_PATH or create firebase-service-account.json');
   }
 } catch (e) {
   console.error('❌ Firebase Initialization Error:', e.message);
-}
-
-if (serviceAccount && serviceAccount.private_key) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount)
-  });
-  console.log('✅ Firebase Admin Initialized Successfully');
-} else {
-  console.error('⚠️ FCM DISABLED: No valid service account found. Check FIREBASE_CONFIG_PATH or FIREBASE_SERVICE_ACCOUNT.');
 }
 
 const APP_SECRET = process.env.APP_SECRET || 'dd3_default_secret_2026';
